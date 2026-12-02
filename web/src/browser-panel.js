@@ -15,7 +15,7 @@ import { PdfViewer } from './pdf-viewer.js';
 import { bookmarkButton } from '../../ui/src/reading-list.js';
 import { mathNode } from '../../ui/src/chat/markdown.js';
 import { paperNodes, plainText } from '../../ui/src/paper-text.js';
-import { addressOf, barTitle, blockedReason, createHistory, fileNameOf, displayTex, equationOf, firstPrefer, mathParts, pageQuery, paperToAdd, readerPlan, sourceOf, stepBack } from './browser-state.js';
+import { addressOf, barTitle, blockedPlan, blockedReason, createHistory, fileNameOf, displayTex, equationOf, firstPrefer, mathParts, pageQuery, paperToAdd, readerPlan, sourceOf, stepBack } from './browser-state.js';
 
 const FRAME_SANDBOX = 'allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox';
 // A full text's figure: LaTeXML gives the printed size, small on screen; scaled up, within a width and a share of the window.
@@ -23,7 +23,7 @@ const FIGURE_SCALE = 1.6, FIGURE_MAX_WIDTH = 640, FIGURE_MAX_HEIGHT = 70; // FIG
 
 /**
  * @param {{ host: any, doc: Document, win: Window, into: HTMLElement }} o `into` is the shell's content area (position: relative)
- * @returns {{ open(url: string, radar?: import('../../ui/src/host').RadarLink | null): void, close(): void, readonly isOpen: boolean, el: HTMLElement }}
+ * @returns {{ open(url: string, radar?: import('../../ui/src/host').RadarLink | null, opts?: { reader?: boolean }): void, close(): void, readonly isOpen: boolean, el: HTMLElement }}
  */
 export function createBrowserPanel({ host, doc, win, into }) {
   const root = h(doc, 'section', 'sbw-browser');
@@ -117,7 +117,11 @@ export function createBrowserPanel({ host, doc, win, into }) {
     /** @type {unknown} */ let failure = null;
     try { answer = await host.json(`/web/page?${pageQuery(entry)}`); } catch (error) { failure = error; }
     if (mine !== token) return;
-    if (!answer || answer.mode === 'blocked') return card(blockedReason(answer, failure), answer?.url ?? entry.url, answer ? barTitle(answer) : undefined);
+    if (!answer || answer.mode === 'blocked') {
+      // spec 027: in the desktop app a publisher that refuses the server opens in Browse instead of a dead end
+      if (blockedPlan(answer, { hasBrowse: Boolean(host.browse), reader: entry.asked }) === 'browse') { api.close(); return host.browse?.open(answer.url); }
+      return card(blockedReason(answer, failure), answer?.url ?? entry.url, answer ? barTitle(answer) : undefined);
+    }
     head(barTitle(answer), answer.url, sourceOf(answer));
     if (answer.mode === 'pdf') {
       const adding = host.can.addToLibrary ? paperToAdd(answer) ?? radar?.paper : null;
@@ -467,11 +471,12 @@ export function createBrowserPanel({ host, doc, win, into }) {
   const api = {
     el: root,
     get isOpen() { return !root.hidden; },
-    /** @param {string} url @param {import('../../ui/src/host').RadarLink | null} [from] the paper's place in a radar issue, when opened from one */
-    open(url, from) {
+    /** @param {string} url @param {import('../../ui/src/host').RadarLink | null} [from] the paper's place in a radar issue, when opened from one
+     *  @param {{ reader?: boolean }} [opts] reader: the reader was asked for by name (Browse's Reader button) */
+    open(url, from, opts) {
       if (root.hidden) { returnTo = /** @type {HTMLElement | null} */ (doc.activeElement); history.clear(); }
       root.hidden = false;
-      void show({ url, prefer: firstPrefer(url, win.location.protocol), radar: from ?? null }, true);
+      void show({ url, prefer: firstPrefer(url, win.location.protocol), radar: from ?? null, asked: Boolean(opts?.reader) }, true);
     },
     close() {
       token++;

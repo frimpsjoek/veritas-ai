@@ -53,7 +53,7 @@ function citationLabel(item) {
  *   `onOpenRef` lets the shell show a paper or note itself; returning true means it did. The default is a deep link
  *   into Zotero or Obsidian. `base` + `token`: a server on another origin (connection.js), reached with
  *   `Authorization: Bearer`; without them the page talks to the server it came from, with its cookie.
- * @returns {UiHost & { ready: Promise<void>, server: { url: string, sameOrigin: boolean }, assets: import('./assets.js').Assets, assetUrl(path: string): string | Promise<string>, openServerFile(route: string, query: Record<string, string>): void, openDocument: ((path: string) => void) | undefined, json(path: string, method?: "GET" | "POST" | "DELETE" | "PATCH", body?: unknown): Promise<any>, setContext(items: ContextItem[]): void, setOpenRef(fn: ((ref: any) => boolean | void) | null): void, setBrowser(fn: ((url: string) => void) | null): void, setBrowse(hook: { open(url: string): void, signOut(): Promise<void>, autoUpdate?(on?: boolean): Promise<boolean> } | null): void, readonly browse: { open(url: string): void, signOut(): Promise<void>, autoUpdate?(on?: boolean): Promise<boolean> } | null }}
+ * @returns {UiHost & { ready: Promise<void>, server: { url: string, sameOrigin: boolean }, assets: import('./assets.js').Assets, assetUrl(path: string): string | Promise<string>, openServerFile(route: string, query: Record<string, string>): void, openDocument: ((path: string) => void) | undefined, json(path: string, method?: "GET" | "POST" | "DELETE" | "PATCH", body?: unknown): Promise<any>, setContext(items: ContextItem[]): void, setOpenRef(fn: ((ref: any) => boolean | void) | null): void, setBrowser(fn: ((url: string, radar?: import('../../ui/src/host').RadarLink, opts?: { reader?: boolean }) => void) | null): void, setBrowse(hook: { open(url: string): void, signOut(): Promise<void>, autoUpdate?(on?: boolean): Promise<boolean> } | null): void, readonly browse: { open(url: string): void, signOut(): Promise<void>, autoUpdate?(on?: boolean): Promise<boolean> } | null }}
  */
 export function createWebHost(options = {}) {
   const doc = options.doc ?? document;
@@ -61,7 +61,7 @@ export function createWebHost(options = {}) {
   const base = options.base ?? win.location.origin;
   const token = options.token ?? null;
   let openRefHook = options.onOpenRef ?? null;
-  /** @type {((url: string, radar?: import('../../ui/src/host').RadarLink) => void) | null} */ let browserHook = null;
+  /** @type {((url: string, radar?: import('../../ui/src/host').RadarLink, opts?: { reader?: boolean }) => void) | null} */ let browserHook = null;
   /** @type {{ open(url: string): void, signOut(): Promise<void> } | null} */ let browseHook = null;
 
   /** @type {"server" | "offline"} */
@@ -263,7 +263,7 @@ export function createWebHost(options = {}) {
       if (plan === 'scheme') win.location.assign(url);
       else if (plan === 'outside') openTab(abs);
       else if (plan === 'browse') browseHook?.open(abs);
-      else browserHook?.(abs, opts?.radar);
+      else browserHook?.(abs, opts?.radar, opts?.reader ? { reader: true } : undefined);
     },
     setBrowser(fn) { browserHook = fn; },
     /** Spec 027: the desktop app's Browse view (shell.js sets it when the app offers it); paper links then open there. */

@@ -179,3 +179,20 @@ Also check 5: the store kept per Browse (`data_store_identifier`, macOS 14+) per
 The exact tab and bar look within the existing `views.css` style; where Browse sits in the rail; restoring tabs after
 a restart; the line between paper and non-paper links (G2); the D3 channel; whether `browse://state` is per event or
 polled; Windows and Linux behaviour beyond "the same commands work" (macOS is the platform checked by hand).
+
+## Amendment 2026-12-02: publishers that did not open (not yet checked in the installed app)
+
+From the user's report "the app still can't open many publishers' pages at all". Evidence:
+`evidence/2026-12-02-publishers.md`. Two changes, both waiting for the user's check at the installed app:
+
+- G2: in the desktop app a page the reader cannot get from the server (`/web/page` answers `blocked`: bot protection,
+  a sign-in, no text) opens in Browse instead of ending at the card "This page can't open here". The card stays where
+  there is no Browse and when the reader was asked for with Browse's own Reader button. Elsevier's article addresses
+  (ScienceDirect, linkinghub) are paper links.
+- G1: a Browse tab may load plain `http://` pages (`NSAllowsArbitraryLoadsInWebContent` in the app's `Info.plist`).
+  DOIs of Springer, IEEE, bioRxiv and part of Taylor & Francis still resolve through an `http://` address, which macOS
+  otherwise refuses in an app's web views; the tab stayed blank. The rule on where a tab may go is unchanged
+  (`rules::public_web`).
+
+Open: on the Mac where this was studied the installed app has never loaded a page in a Browse tab (its own data store
+and block list were never written); the cause is not found (evidence, section 4).

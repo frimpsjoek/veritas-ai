@@ -24,3 +24,29 @@ test('opening a radar paper in the panel tells its issue it was viewed; a link w
   await flush();
   assert.equal(viewed, 1);
 });
+
+// Spec 027 (2026-12-02): a publisher that refuses the server (bot protection) is not a dead end in the desktop app.
+const BOT = { mode: 'blocked', url: 'https://pubs.aip.org/jcp/article/1/2/3/4/An-invented-paper', title: 'pubs.aip.org', reason: 'The publisher only answers web browsers (bot protection). Open it in your browser.' };
+
+test('in the desktop app a page the publisher refuses to the server opens in Browse, and the panel closes', async () => {
+  const doc = /** @type {any} */ (fakeDoc());
+  /** @type {string[]} */ const browsed = [];
+  const host = /** @type {any} */ ({ can: {}, json: async () => BOT, openLink() {}, logError() {}, browse: { open: (/** @type {string} */ url) => { browsed.push(url); } } });
+  const panel = createBrowserPanel({ host, doc, win: doc.defaultView, into: /** @type {any} */ (doc.createElementNS('', 'main')) });
+  panel.open(BOT.url);
+  await flush();
+  assert.deepEqual(browsed, [BOT.url]);
+  assert.equal(panel.isOpen, false);
+});
+
+test('the card stays where there is no Browse, and when the reader was asked for from Browse', async () => {
+  for (const [browse, opts] of /** @type {[any, any][]} */ ([[null, undefined], [{ open() { throw new Error('must not open a second tab'); } }, { reader: true }]])) {
+    const doc = /** @type {any} */ (fakeDoc());
+    const host = /** @type {any} */ ({ can: {}, json: async () => BOT, openLink() {}, logError() {}, browse });
+    const panel = createBrowserPanel({ host, doc, win: doc.defaultView, into: /** @type {any} */ (doc.createElementNS('', 'main')) });
+    panel.open(BOT.url, null, opts);
+    await flush();
+    assert.equal(panel.isOpen, true);
+    assert.match(panel.el.textContent, /can't open here/);
+  }
+});

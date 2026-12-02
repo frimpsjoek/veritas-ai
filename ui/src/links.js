@@ -30,7 +30,8 @@ export function isPdfUrl(url) {
 }
 
 /** A link to a paper (spec 027 G2): a DOI (doi.org or a publisher path with one), an arXiv paper, a ChemRxiv paper,
- *  or a publisher's article page without a DOI in it (ACS's newer pages, Nature). @param {string} url */
+ *  or a publisher's article page without a DOI in it (ACS's newer pages, Nature, Elsevier's ScienceDirect and the
+ *  linkinghub address its doi.org links pass through). @param {string} url */
 export function isPaperUrl(url) {
   /** @type {URL} */ let u;
   try { u = new URL(url); } catch { return false; }
@@ -42,6 +43,8 @@ export function isPaperUrl(url) {
   if (host === 'chemrxiv.org') return /^\/engage\/chemrxiv\/article-details\/[0-9a-f]{24}/.test(path);
   if (host === 'pubs.acs.org') return /^\/[a-z0-9]+\/article(-abstract)?\//.test(path);
   if (host === 'nature.com') return /^\/articles\/\S+/.test(path);
+  if (host === 'sciencedirect.com') return /^\/science\/article\/\S+/.test(path);
+  if (host === 'linkinghub.elsevier.com') return /^\/retrieve\/pii\/\S+/.test(path);
   return false;
 }
 

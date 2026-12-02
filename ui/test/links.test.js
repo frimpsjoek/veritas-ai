@@ -14,8 +14,12 @@ test('a paper link is a DOI, an arXiv paper, a ChemRxiv paper or a publisher pag
     'https://chemrxiv.org/engage/chemrxiv/article-details/66c9d14420ac769e5fb4ddd1',
     'https://www.nature.com/articles/s41586-024-07000-1',
     'https://pubs.acs.org/ancac3/article/20/43/28994/5454152/Low-Energy',
+    // Elsevier's article pages carry no DOI, and its doi.org links pass through linkinghub
+    'https://www.sciencedirect.com/science/article/pii/S0927025612006295',
+    'https://www.sciencedirect.com/science/article/abs/pii/S0927025612006295',
+    'https://linkinghub.elsevier.com/retrieve/pii/S0927025612006295',
   ]) assert.equal(isPaperUrl(url), true, url);
-  for (const url of ['https://example.org/blog', 'https://arxiv.org/list/cond-mat/new', 'https://pubs.acs.org/', 'not a url', 'zotero://select/items/K']) {
+  for (const url of ['https://example.org/blog', 'https://arxiv.org/list/cond-mat/new', 'https://pubs.acs.org/', 'https://www.sciencedirect.com/journal/computational-materials-science', 'not a url', 'zotero://select/items/K']) {
     assert.equal(isPaperUrl(url), false, url);
   }
 });
