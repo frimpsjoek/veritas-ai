@@ -584,6 +584,17 @@ mod tests {
         assert_eq!(major("x.1"), None);
     }
 
+    /// Many DOIs still resolve through a plain http:// address (measured 2026-12-02: Springer, IEEE, bioRxiv, part of
+    /// Taylor & Francis). macOS refuses those in an app's web views (App Transport Security) unless the app's
+    /// Info.plist allows them for web content; the tab then stays blank with no message.
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn a_tab_may_load_plain_http_pages() {
+        let plist: String = include_str!("../../Info.plist").split_whitespace().collect();
+        assert!(plist.contains("<key>NSAppTransportSecurity</key><dict><key>NSAllowsArbitraryLoadsInWebContent</key><true/></dict>"));
+        assert!(rules::public_web(&Url::parse("http://link.springer.com/10.1007/s11263-015-0816-y").unwrap()));
+    }
+
     #[test]
     fn a_tab_label_is_its_id_after_browse() {
         assert_eq!(label("tab-1_a").unwrap(), "browse-tab-1_a");

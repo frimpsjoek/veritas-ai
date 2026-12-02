@@ -4,5 +4,13 @@
 <dict>
   <key>NSDocumentsFolderUsageDescription</key>
   <string>Veritas reads the notes and papers in the folders you list, to search them on this computer.</string>
+  <!-- Browse (spec 027): many DOIs still resolve through a plain http:// address (Springer, IEEE, bioRxiv, part of
+       Taylor & Francis). Without this, macOS refuses those loads in a Browse tab and the tab stays blank. It covers
+       web views only; the app's own requests keep the default rules. -->
+  <key>NSAppTransportSecurity</key>
+  <dict>
+    <key>NSAllowsArbitraryLoadsInWebContent</key>
+    <true/>
+  </dict>
 </dict>
 </plist>
