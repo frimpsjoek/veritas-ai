@@ -245,15 +245,42 @@ pub fn browse_show<R: Runtime>(app: AppHandle<R>, tabs: State<'_, Tabs>, tab: St
 }
 
 /// How far below the window's top the web app starts, in logical pixels. On macOS a child webview is placed from
-/// the top of the window frame, title bar included (seen in the installed app: pages drawn one title bar too high),
-/// while the web app measures from under it.
+/// the top of the window frame, title bar included, while the web app measures from under it. The window's outer
+/// and inner sizes are the same there (both the frame: logged 2026-12-02, 1898 and 1898 px, the page drawn over
+/// Browse's bar), so the title bar comes from AppKit: the frame's height less `contentLayoutRect`'s.
 fn title_bar<R: Runtime>(app: &AppHandle<R>) -> f64 {
     if !cfg!(target_os = "macos") {
         return 0.0;
     }
     let Some(window) = app.get_window(MAIN) else { return 0.0 };
+    #[cfg(target_os = "macos")]
+    if let Some(bar) = appkit_title_bar(&window) {
+        return bar;
+    }
     let (Ok(outer), Ok(inner), Ok(scale)) = (window.outer_size(), window.inner_size(), window.scale_factor()) else { return 0.0 };
     frame_offset(outer.height, inner.height, scale)
+}
+
+/// The title bar's height in points from the NSWindow: its frame less the part content may use. Runs on the main
+/// thread (browse_show is a synchronous command).
+#[cfg(target_os = "macos")]
+fn appkit_title_bar<R: Runtime>(window: &tauri::Window<R>) -> Option<f64> {
+    use objc2::msg_send;
+    use objc2::runtime::AnyObject;
+    use objc2_foundation::NSRect;
+    let ptr = window.ns_window().ok()? as *mut AnyObject;
+    if ptr.is_null() {
+        return None;
+    }
+    // SAFETY: ns_window is the live NSWindow of the main window; frame and contentLayoutRect take no arguments
+    // and return an NSRect.
+    let (frame, layout): (NSRect, NSRect) = unsafe { (msg_send![&*ptr, frame], msg_send![&*ptr, contentLayoutRect]) };
+    Some(bar_height(frame.size.height, layout.size.height))
+}
+
+/// Frame height less content-layout height, never negative (full screen has no title bar).
+fn bar_height(frame: f64, layout: f64) -> f64 {
+    (frame - layout).max(0.0)
 }
 
 /// The title bar's height from the window's outer and inner heights (physical pixels).
@@ -587,6 +614,9 @@ mod tests {
 
     #[test]
     fn the_title_bar_is_the_frame_minus_the_content() {
+        assert_eq!(bar_height(949.0, 921.0), 28.0, "a titled window");
+        assert_eq!(bar_height(949.0, 949.0), 0.0, "full screen");
+        assert_eq!(bar_height(900.0, 920.0), 0.0);
         assert_eq!(frame_offset(1776, 1720, 2.0), 28.0);
         assert_eq!(frame_offset(860, 860, 1.0), 0.0);
         assert_eq!(frame_offset(800, 900, 2.0), 0.0);
