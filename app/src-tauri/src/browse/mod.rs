@@ -432,6 +432,34 @@ fn save_script(token: &str) -> String {
     )
 }
 
+/// Reads the paper's DOI from the page in the tab and answers the address the reader should open
+/// (rules::reader_address). Called by the web app's Reader button; the page itself is asked nothing else.
+#[tauri::command]
+pub async fn browse_reader<R: Runtime>(app: AppHandle<R>, tab: String) -> Result<String, String> {
+    let webview = tab_webview(&app, &tab)?;
+    let page = webview.url().map_err(|e| e.to_string())?;
+    let (send, answer) = tokio::sync::oneshot::channel::<String>();
+    let send = std::sync::Mutex::new(Some(send));
+    let asked = webview.eval_with_callback(READER_SCRIPT, move |json| {
+        if let Some(send) = send.lock().ok().and_then(|mut s| s.take()) {
+            let _ = send.send(serde_json::from_str::<String>(&json).unwrap_or_default());
+        }
+    });
+    let found = if asked.is_ok() {
+        tokio::time::timeout(Duration::from_secs(3), answer).await.ok().and_then(Result::ok).unwrap_or_default()
+    } else {
+        String::new()
+    };
+    Ok(rules::reader_address(&page, &found))
+}
+
+/// The page's DOI as its meta tags give it, else its first doi.org link; "" when it has none.
+const READER_SCRIPT: &str = r#"(() => {
+  const meta = (name) => (document.querySelector(`meta[name="${name}" i]`) || {}).content || "";
+  const link = document.querySelector('a[href*="doi.org/10."]');
+  return String(meta("citation_doi") || meta("dc.identifier") || meta("prism.doi") || (link && link.href) || "");
+})()"#;
+
 /// The page's first call in a Save: what it says about itself. Answers the PDF address to fetch.
 #[tauri::command]
 pub fn browse_pdf_info<R: Runtime>(

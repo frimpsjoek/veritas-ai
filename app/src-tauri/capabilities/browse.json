@@ -16,7 +16,7 @@
     "allow-browse-reload",
     "allow-browse-close",
     "allow-browse-sign-out",
-    "allow-browse-save-pdf",
+    "allow-browse-save-pdf","allow-browse-reader",
     "allow-app-auto-update"
   ]
 }

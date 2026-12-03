@@ -13,6 +13,7 @@ const COMMANDS: &[&str] = &[
     "browse_close",
     "browse_sign_out",
     "browse_save_pdf",
+    "browse_reader",
     "browse_pdf_info",
     "browse_pdf_bytes",
     "app_auto_update",

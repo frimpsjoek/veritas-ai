@@ -143,6 +143,16 @@ impl Guard {
     }
 }
 
+/// What Browse's Reader button opens for a tab: the paper's doi.org page when the page names its DOI (`citation_doi`
+/// and the like, `found`) or has one in its address, so the reader shows the abstract page even where the publisher
+/// refuses the server (ScienceDirect, Wiley); else the page itself.
+pub fn reader_address(page: &Url, found: &str) -> String {
+    match doi_of(found).or_else(|| doi_in(page)) {
+        Some(doi) => doi_url("https://doi.org/", &doi).to_string(),
+        None => page.to_string(),
+    }
+}
+
 /// The DOI in a page's address (`/doi/10.1021/x`, `/doi/pdf/10.1021/x`, doi.org links), when the page has no DOI meta.
 pub fn doi_in(url: &Url) -> Option<String> {
     let path = percent_decode(url.path());
@@ -322,6 +332,17 @@ mod tests {
         assert_eq!(doi_of(" doi:10.1021/x ").as_deref(), Some("10.1021/x"));
         assert_eq!(doi_of("https://doi.org/10.1021/x").as_deref(), Some("10.1021/x"));
         assert_eq!(doi_of("ISSN 1234-5678"), None);
+    }
+
+    #[test]
+    fn the_reader_of_a_tab_is_its_papers_doi_page_else_the_page() {
+        let sd = Url::parse("https://www.sciencedirect.com/science/article/pii/S2451910326001493?via%3Dihub").unwrap();
+        assert_eq!(reader_address(&sd, "10.1016/j.coelec.2026.101958"), "https://doi.org/10.1016/j.coelec.2026.101958");
+        assert_eq!(reader_address(&sd, "https://doi.org/10.1016/j.coelec.2026.101958"), "https://doi.org/10.1016/j.coelec.2026.101958");
+        let acs = Url::parse("https://pubs.acs.org/doi/10.1021/acs.jctc.6c01423").unwrap();
+        assert_eq!(reader_address(&acs, ""), "https://doi.org/10.1021/acs.jctc.6c01423", "a DOI in the address");
+        let blog = Url::parse("https://example.org/post").unwrap();
+        assert_eq!(reader_address(&blog, "not a doi"), "https://example.org/post");
     }
 
     #[test]
