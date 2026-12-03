@@ -194,5 +194,20 @@ From the user's report "the app still can't open many publishers' pages at all".
   otherwise refuses in an app's web views; the tab stayed blank. The rule on where a tab may go is unchanged
   (`rules::public_web`).
 
-Open: on the Mac where this was studied the installed app has never loaded a page in a Browse tab (its own data store
-and block list were never written); the cause is not found (evidence, section 4).
+Found (same day): the installed app never offered Browse. Tauri 2.12 checks a remote page's commands against the
+request's Origin header, which has no path (`http://127.0.0.1:27182`), and `capabilities/browse.json` allowed only
+`http://127.0.0.1:*/app/*`; every Browse command was refused ("Command browse_available not allowed by ACL", read
+from the web app in the installed build). The capability now names the server's origin, `http://127.0.0.1:*`; the
+main webview only ever loads the local server. Test: `browse::tests::the_web_apps_origin_may_call_the_browse_commands`.
+
+## Amendment 2026-12-02 (b): a paper opens on its abstract page
+
+User's choice, once Browse worked: "1 that page will lead to the link". This replaces G2's "a paper link opens in
+Browse":
+
+- A paper link opens the reader panel on its abstract page (or full text, or PDF, as before), also in the desktop app.
+- The abstract page's publisher button, its "Read it on the publisher's page" line, its DOI link and the bar's
+  Original page open the publisher's page in Browse when the app has it (the panel closes), else the system browser.
+- A page the server cannot get (`blocked`) still goes to Browse in the desktop app (amendment above).
+- `planOpen` sends a link to Browse only when it is marked `browse`; tests in `ui/test/links.test.js` and
+  `web/test/browser-panel.test.js`.

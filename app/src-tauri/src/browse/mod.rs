@@ -528,6 +528,24 @@ mod tests {
     use super::*;
     use std::time::Duration;
 
+    /// Tauri 2.12 checks a remote page's command against the request's Origin header (webview/mod.rs on_message,
+    /// `request.url`), and an Origin has no path: `http://127.0.0.1:27182`. A pattern with `/app/*` never matched, so
+    /// the web app got "Command browse_available not allowed by ACL" and never offered Browse (seen 2026-12-02).
+    #[test]
+    fn the_web_apps_origin_may_call_the_browse_commands() {
+        use std::str::FromStr;
+        use tauri::utils::acl::RemoteUrlPattern;
+        let cap: serde_json::Value = serde_json::from_str(include_str!("../../capabilities/browse.json")).unwrap();
+        let urls: Vec<String> = cap["remote"]["urls"].as_array().unwrap().iter().map(|u| u.as_str().unwrap().to_string()).collect();
+        let origin = Url::parse("http://127.0.0.1:27182").unwrap();
+        assert!(urls.iter().any(|u| RemoteUrlPattern::from_str(u).unwrap().test(&origin)), "{urls:?} must match the Origin {origin}");
+        // still only this computer's server, never another site or the network
+        for other in ["https://pubs.acs.org", "http://192.168.1.5:27182", "http://127.0.0.1.evil.com:27182"] {
+            let other = Url::parse(other).unwrap();
+            assert!(!urls.iter().any(|u| RemoteUrlPattern::from_str(u).unwrap().test(&other)), "{other} must not match");
+        }
+    }
+
     #[test]
     fn a_ninth_tab_closes_the_oldest_not_shown() {
         let t0 = Instant::now();

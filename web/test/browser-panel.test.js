@@ -50,3 +50,33 @@ test('the card stays where there is no Browse, and when the reader was asked for
     assert.match(panel.el.textContent, /can't open here/);
   }
 });
+
+// 2026-12-02: a paper opens on its abstract page; the publisher's page is one press away, in Browse when the app has it.
+const LANDING = {
+  mode: 'reader', url: 'https://doi.org/10.9999/inv.2', title: 'An invented study', html: '', abstract: 'We invent it.', source: 'openalex',
+  paper: { doi: '10.9999/inv.2', journal: 'Invented Letters', published: '1 Dec 2026' },
+  links: [{ label: "Publisher's page", url: 'https://doi.org/10.9999/inv.2', kind: 'outside' }],
+};
+
+test("the abstract page's publisher button opens Browse in the desktop app, else the system browser", async () => {
+  for (const withBrowse of [true, false]) {
+    const doc = /** @type {any} */ (fakeDoc());
+    /** @type {string[]} */ const browsed = [];
+    /** @type {any[]} */ const opened = [];
+    const host = /** @type {any} */ ({ can: {}, json: async () => LANDING, openLink: (/** @type {string} */ u, /** @type {any} */ o) => { opened.push([u, o]); }, logError() {},
+      browse: withBrowse ? { open: (/** @type {string} */ u) => { browsed.push(u); } } : null });
+    const panel = createBrowserPanel({ host, doc, win: doc.defaultView, into: /** @type {any} */ (doc.createElementNS('', 'main')) });
+    panel.open(LANDING.url);
+    await flush();
+    assert.equal(panel.isOpen, true, 'the abstract page shows first');
+    const button = panel.el.all().find((/** @type {any} */ e) => e.tag === 'button' && /Publisher/.test(e.textContent));
+    assert.ok(button, 'a publisher button on the abstract page');
+    await button.click();
+    if (withBrowse) {
+      assert.deepEqual(browsed, [LANDING.url]);
+      assert.equal(panel.isOpen, false, 'the panel gives way to Browse');
+    } else {
+      assert.deepEqual(opened, [[LANDING.url, { outside: true }]]);
+    }
+  }
+});

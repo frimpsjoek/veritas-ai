@@ -51,13 +51,14 @@ export function isPaperUrl(url) {
 /** Where a link goes: 'inside' (the app's own browser), 'outside' (the system browser), 'browse' (a Browse tab in the
  *  desktop app, for papers) or 'scheme' (zotero:, obsidian: and other non-web links, handed to the system). A link
  *  marked outside always goes outside; so does every link when the setting says so or the host has no browser to
- *  show. A paper goes to Browse when there is one, unless the reader is asked for.
- *  @param {string} url @param {{ outside?: boolean, reader?: boolean } | undefined} opts
+ *  show. A paper opens on its abstract page in the reader (2026-12-02); Browse is for a link marked `browse` (the
+ *  abstract page's publisher button) when the desktop app has it.
+ *  @param {string} url @param {{ outside?: boolean, reader?: boolean, browse?: boolean } | undefined} opts
  *  @param {{ mode: 'inside' | 'outside', hasBrowser: boolean, hasBrowse?: boolean }} where @returns {'inside' | 'outside' | 'scheme' | 'browse'} */
 export function planOpen(url, opts, where) {
   if (!isWebUrl(url)) return 'scheme';
   if (opts?.outside || where.mode === 'outside') return 'outside';
-  if (where.hasBrowse && !opts?.reader && isPaperUrl(url)) return 'browse';
+  if (where.hasBrowse && opts?.browse && !opts?.reader) return 'browse';
   return where.hasBrowser ? 'inside' : 'outside';
 }
 

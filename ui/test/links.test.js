@@ -27,7 +27,10 @@ test('a paper link is a DOI, an arXiv paper, a ChemRxiv paper or a publisher pag
 test('in the desktop app a paper link opens in Browse, unless the reader or the outside is asked for', () => {
   const paper = 'https://doi.org/10.1021/x';
   const where = { mode: /** @type {'inside'} */ ('inside'), hasBrowser: true, hasBrowse: true };
-  assert.equal(planOpen(paper, undefined, where), 'browse');
+  // 2026-12-02 (user: "1 that page will lead to the link"): a paper opens its abstract page; that page leads to Browse
+  assert.equal(planOpen(paper, undefined, where), 'inside');
+  assert.equal(planOpen(paper, { browse: true }, where), 'browse');
+  assert.equal(planOpen(paper, { browse: true }, { ...where, hasBrowse: false }), 'inside');
   assert.equal(planOpen(paper, { reader: true }, where), 'inside');
   assert.equal(planOpen(paper, { outside: true }, where), 'outside');
   assert.equal(planOpen(paper, { outside: true, reader: true }, where), 'outside');
