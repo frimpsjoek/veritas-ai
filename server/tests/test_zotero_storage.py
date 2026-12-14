@@ -18,6 +18,8 @@ import pytest
 
 import zotero_storage
 
+pytestmark = pytest.mark.skipif(os.name == "nt", reason="Zotero WebDAV storage is POSIX-only")
+
 TENANT_A = "a" * 64
 TENANT_B = "b" * 64
 PUBLIC = "https://veritas.trinityscience.org/webdav"

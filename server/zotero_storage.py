@@ -24,7 +24,10 @@ from pathlib import Path
 from typing import BinaryIO
 from urllib.parse import urlsplit
 
-import fcntl
+if os.name == "nt":
+    fcntl = None  # the store is POSIX-only (flock, O_NOFOLLOW, dir_fd); StorageService refuses to start on Windows
+else:
+    import fcntl
 
 from user_store import TENANT
 
@@ -33,7 +36,7 @@ DEFAULT_USER_BYTES = 5 * 1024**3
 SQLITE_MAX = 2**63 - 1
 NAME = re.compile(r"^[A-Za-z0-9_-]{1,120}\.(?:zip|prop)$")
 IDENTIFIER = re.compile(r"^[0-9a-f]{32}$")
-DIRECTORY_FLAGS = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
+DIRECTORY_FLAGS = os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NOFOLLOW", 0)  # importable on Windows
 CHUNK = 64 * 1024
 MAX_FILES = 10_000  # Also bounds per-tenant PROPFIND and metadata work when blobs are tiny/empty.
 
@@ -191,6 +194,8 @@ def trusted_transport(headers, peer: str, config: PublicConfig) -> bool:
 
 class StorageService:
     def __init__(self, users_root: Path, ledger_path: Path, config: PublicConfig, *, recover: bool = True):
+        if fcntl is None:  # serve() catches StorageError and runs without WebDAV, as for a corrupt ledger
+            raise StorageError("Zotero WebDAV storage needs macOS or Linux")
         self.config = config.require_enabled()
         self.users_root = Path(users_root)
         self.ledger_path = Path(ledger_path)

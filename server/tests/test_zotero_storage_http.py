@@ -1,6 +1,8 @@
 """Personal WebDAV management APIs use only the verified Globus tenant."""
 from __future__ import annotations
 
+import os
+
 import http.client
 import json
 import threading
@@ -12,6 +14,8 @@ import pytest
 import globus_auth
 import http_api
 import zotero_storage
+
+pytestmark = pytest.mark.skipif(os.name == "nt", reason="Zotero WebDAV storage is POSIX-only")
 
 TENANT_A = "a" * 64
 TENANT_B = "b" * 64

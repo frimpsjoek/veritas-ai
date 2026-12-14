@@ -1,6 +1,8 @@
 """Native Zotero WebDAV probes, streaming, authorization, and path/body defenses."""
 from __future__ import annotations
 
+import os
+
 import base64
 import hashlib
 import http.client
@@ -18,6 +20,8 @@ import pytest
 import http_api
 import webdav
 import zotero_storage
+
+pytestmark = pytest.mark.skipif(os.name == "nt", reason="Zotero WebDAV storage is POSIX-only")
 
 TENANT_A = "a" * 64
 TENANT_B = "b" * 64
