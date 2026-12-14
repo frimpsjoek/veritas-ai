@@ -9,6 +9,8 @@ import threading
 import time
 from pathlib import Path
 
+import sys
+
 import pytest
 
 import globus_auth
@@ -39,6 +41,7 @@ def inference(access: str = "access-A", refresh: str = "refresh-A", expires: flo
     }
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="POSIX file modes (0600/0700) do not exist on Windows")
 def test_tenant_storage_sessions_and_permissions(store: UserStore, tmp_path: Path):
     tenant = store.tenant_id("subject-A")
     assert tenant == hashlib.sha256(b"subject-A").hexdigest()
@@ -94,6 +97,7 @@ def test_storage_rejects_malformed_tenants_and_files(store: UserStore, tmp_path:
     assert store.inference(tenant) is None
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="POSIX file modes (0600/0700) do not exist on Windows")
 def test_storage_defaults_replace_existing_files_atomically(store: UserStore, tmp_path: Path):
     tenant = store.tenant_id("subject-A")
     store.save_inference(tenant, inference())
@@ -226,6 +230,7 @@ def complete(auth: globus_auth.GlobusAuth, binding: str, state: str, **kwargs):
     return auth.complete(state=state, code="authorization-code", binding=binding, **kwargs)
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="POSIX file modes (0600/0700) do not exist on Windows")
 def test_config_requires_exact_registered_callback_or_loopback(tmp_path: Path):
     good = tmp_path / "globus-auth.json"
     good.write_text(json.dumps({

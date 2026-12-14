@@ -8,6 +8,8 @@ import threading
 from email.message import Message
 from http.server import ThreadingHTTPServer
 
+import sys
+
 import pytest
 
 import a2a_api
@@ -434,6 +436,7 @@ def test_agent_routes_do_not_expose_a2a_to_the_sidecar(server):
     assert status == 403
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="POSIX file modes (0600/0700) do not exist on Windows")
 def test_ensure_token_is_concurrent_safe_and_enforces_permissions(tmp_path, monkeypatch):
     monkeypatch.setattr(a2a_api, "TOKEN_FILE", tmp_path / "a2a-token")
     with concurrent.futures.ThreadPoolExecutor(max_workers=8) as pool:

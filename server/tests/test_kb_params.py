@@ -6,6 +6,8 @@ import asyncio
 import threading
 
 import numpy as np
+import sys
+
 import pytest
 
 import kb
@@ -280,6 +282,7 @@ def test_mlx_weights_load_from_the_model_folder(tmp_path, monkeypatch, mlx_embed
     assert asked == [model, None]  # None: the module's own folder, as before
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="read-only folders (chmod) are not enforced on Windows")
 def test_mlx_weights_extracted_from_the_model_folder(tmp_path, monkeypatch, mlx_embed_stubbed):
     import os
     import stat
