@@ -47,13 +47,56 @@ The chunk index is now `chunks(path, heading)`, so the Zotero column is answered
 
 Recall with Zotero included: hit@5 9/11, hit@1 6/11 (the old code on the same index scored 8/11 and 5/11).
 
-## Privacy: what agents may see
+## Privacy: what agents and Globus users may see
 
 `privacy.json` controls this.
-- **Private notes:** a note in a listed folder, tagged `#private` or `#no-ai`, or with `private: true` / `ai: false` in its frontmatter is hidden from agent requests (search, related, links, recent) and refused on read.
-- **Size caps:** agent reads are capped at 12,000 characters per page (`offset` and `next_offset` page through the rest), and search returns at most 10 results.
-- **Audit:** every agent request is logged to `data/agent-access.log`; `kb.py audit --days 1` summarises it.
-- **Scope:** the Obsidian plugin is not restricted. The rules cover the MCP tools only; Claude Code's own file tools need permission deny rules to keep them out of private folders.
+- **Private notes:** a note in a listed folder, tagged `#private` or `#no-ai`, or with `private: true` / `ai: false` in its frontmatter is hidden from agent and Globus shared-note requests (search, related, links, recent) and refused on read.
+- **Operator Zotero:** every `source='zotero'` record and all direct Zotero/item/PDF/collection/source-list routes are administrator-only for Globus users. The same exclusion applies inside each tenant agent's search, note, related, similar and radar calls. Owner/admin agents retain their existing `privacy.json` behavior.
+- **Size caps:** agent and Globus shared-note reads are capped at 12,000 characters per page (`offset` and `next_offset` page through the rest), and search returns at most 10 results.
+- **Audit:** every MCP agent request is logged to `data/agent-access.log`; `kb.py audit --days 1` summarises it.
+- **Scope:** the Obsidian plugin and legacy administrator browser sessions are not restricted. Claude Code's own file tools need permission deny rules to keep them out of private folders.
+
+## A2A agents
+
+Veritas publishes its A2A 0.3.0 Agent Card at `/.well-known/agent-card.json`. Remote agents call `POST /a2a` with JSON-RPC `message/send` and `Authorization: Bearer <data/a2a-token>`; the relative endpoint resolves against that card's public URL. The browser `data/api-token` and `sb_session` cookie do not authorize this route. Veritas answers one stateless question at a time through the same Ask runtime as the app; it does not advertise streaming or retain A2A conversations.
+
+Requests accept text parts and return Markdown in an A2A `Message`. Invalid requests and runtime failures return JSON-RPC errors without filesystem details. Requests are bounded to 200,000 decoded question characters and have a slightly larger JSON envelope cap.
+
+### Provided-sources extension (default off)
+
+A trusted server such as Trinity can supply passages that Veritas must synthesize **without reading the shared Veritas library**. Set `VERITAS_A2A_PROVIDED_SOURCES_ENABLED=1` to advertise and accept the optional extension; without that explicit operator setting, knowing its URI does not enable it. Legacy text-only A2A behavior is unchanged.
+
+Activate `https://trinityscience.org/extensions/veritas/provided-sources/v1` in `X-A2A-Extensions` and send exactly one text part and one data part:
+
+```json
+{
+  "jsonrpc": "2.0", "id": "request-1", "method": "message/send",
+  "params": {"message": {
+    "role": "user", "kind": "message", "messageId": "message-1",
+    "parts": [
+      {"kind": "text", "text": "What changed?"},
+      {"kind": "data", "data": {"sources": [{
+        "title": "Invented experiment", "text": "Recall improved by 12 percent.",
+        "citation": "Notebook 7, page 4", "uri": "https://example.org/private/item"
+      }]}}
+    ]
+  }}
+}
+```
+
+Each source requires nonblank `title` and `text`; `citation` and HTTP(S) `uri` are optional. No caller IDs or other fields are accepted. Limits are 16 sources, 512 title characters, 16,384 characters per source, 128,000 aggregate source-text characters, 4,096 citation characters, and 2,048 URI characters, inside the normal body cap. Veritas assigns `S1…Sn`. Missing, empty, malformed, or disabled evidence returns `-32602` before invoking Ask; it never falls back to shared-library retrieval.
+
+Answers in this mode must be **plain Markdown prose**, and the answer is discarded if it is not. Headings, lists, emphasis, block quotes and tables are allowed. `[S#]` tokens assigned for that request are the only square brackets permitted anywhere in the answer, and an answered result needs at least one of them on a line the reader sees as prose — four columns of indentation, measured again after each block-quote or list marker, is code; `not_found` needs none. Code spans and fences, indented blocks, raw HTML and comments, HTML entities, links and images, URLs, bare `www.` hosts, email addresses, bracket lookalikes, invisible or bidi control characters, and a parenthesis, bracket or colon after a citation (a link reference definition inside any container block would otherwise turn a later citation into a link) are all refused. The rule is intentionally broader than the constructs that can actually hide a citation or render an outside link, so a hidden or forged citation cannot ride on a renderer difference; a well-formed answer that breaks the grammar fails closed rather than being repaired.
+
+The result remains one Markdown text part. Extension metadata contains `status` and source `id`/`title`/`citation`/`uri`, but never source text; activated success and error responses are `no-store`. Veritas neither fetches supplied URIs nor persists evidence or creates conversation history in this mode. Callers must treat those URIs as inert identifiers, not automatic fetch instructions. This is evidence synthesis, **not end-user attribution**: Veritas does not authenticate a Trinity user or select that user's personal index; the trusted caller remains responsible for authentication, per-user retrieval, source minimization, and authorization.
+
+To revoke and rotate the A2A credential, stop Veritas, delete `data/a2a-token` (or `$VERITAS_DATA/a2a-token`), and start Veritas again. Give the newly generated credential only to the remote agent hub. The card and error responses never contain the credential.
+
+## Independent Globus sign-in
+
+Optional `data/globus-auth.json` enables an independent Globus login using the registered Veritas HTTPS callback and the ALCF Inference scope/policy. `GET /auth/globus/status` exposes only whether this is configured; `/login` starts a PKCE/state/nonce flow, `/callback` verifies it and issues a `vg_session` cookie, `/me` returns a safe principal, and `/logout` revokes that application session. The existing administrator access-code cookie and A2A credential are unrelated.
+
+Interactive `/agent/*` calls with a Globus cookie resolve a tenant-scoped runtime with its own data and MCP handler; spoofed tenant headers are ignored. Background reviews/routines and shared administrator writes stay outside that boundary. `GET /auth/globus/agent-token` is not browser-authenticated: it requires the current sidecar secret and a trusted tenant, returns only a freshly refreshed user credential with `no-store`, and sends that credential only into the matching Node provider runtime. See `docs/guide/globus-alcf.md` for detailed configuration, storage, discovery, runtime limits and failure behavior.
 
 ## Using it
 
@@ -73,6 +116,47 @@ From the command line:
 .venv/bin/python kb.py stats
 .venv/bin/python eval.py [gates...]     # paraphrase recall check; 2026-09-21: hit@5 9/11, hit@1 6/11
 ```
+
+## Using the index as a library
+
+`veritas_kb.KnowledgeBase` (spec 035) is the same index with its own files, so one process can hold several (one per
+user). Install the engine as a wheel (`pip install ./server[onnx]`; `[mlx]` on a Mac) or import it from this folder.
+
+```python
+from veritas_kb import Document, KnowledgeBase
+
+index = KnowledgeBase("/srv/u/alice/knowledgebase/zotero/index/kb.sqlite",  # Tantivy goes to tantivy/ beside it
+                      model_dir="/srv/models/snowflake-arctic-embed-s")      # backend="auto": MLX on macOS, else onnx
+paper = Document("zotero/ABCD1234", "A paper", "# A paper\n\n## Abstract\n\n...")
+chunks = index.count_chunks(paper)                     # exact output of the installed chunker (title fallback included)
+if chunks > 2000:                                      # so a caller can enforce its own cap before writing anything
+    raise ValueError("paper too large for this index")
+index.apply(add=[paper], remove=["zotero/OLD00000"], meta={"zotero_web_version:lib": "1234"})  # one transaction
+index.embed_pending(batch=64, max_chunks=64)           # bounded, resumable drain; omit max_chunks for legacy drain-all
+hits = index.search("spin waves in garnets", limit=8)  # same results as kb.py search
+visible = index.search("spin waves", limit=8, allowed_path_prefixes=("zotero/current/",), include_total=True)
+# visible == {"results": [...], "total": N}; prefixes filter both candidate engines before pooling, limit and total
+page = index.read("zotero/ABCD1234")                   # also documents(), get_meta(), stats(), similar_to_text()
+index.close()                                          # or `with KnowledgeBase(...) as index:`
+```
+
+- **Shared:** only the embedding model, one per (model folder, backend), loaded on first use, read-only (the ONNX
+  path only reads `tokenizer.json` and `onnx/model.onnx`, so the folder may be read-only; MLX also caches
+  `mlx-weights.npz` there when it may write). Everything else (database,
+  Tantivy folder, vectors in memory) belongs to one instance; a second instance on the same files in one process is
+  refused. kb's module settings (`KB_DB`, the data folder, the folder list) are never read for these files, not even
+  at import; only the default `model_dir` is kb's (`VERITAS_DATA`/models or `server/models`).
+- **Threads:** calls block. On one instance, `apply` and `embed_pending` wait for each other; a search waits for
+  other searches and for writes, so it always sees one committed version of the index (up to `search_timeout`,
+  default 60 s, for everything it waits on together, then `ConcurrentUseError`). `embed_pending` holds the write lock
+  for the whole call, until every selected pending passage has a vector. `batch=` sets how many are embedded and
+  committed per round; optional `max_chunks=` caps the whole call (and makes a non-positive `batch` invalid), so searches
+  wait for at most that bounded window, or time out. Reads (`read`, `documents`,
+  `get_meta`, `stats`) take no lock. Different instances never wait for each other. `apply` is all or nothing.
+  `close()` refuses new calls, waits for running ones (reads too) and the background vector reload.
+- **MLX:** the weights come from `model_dir`, like the tokenizer; several instances on the MLX backend in one process
+  are untested. Off macOS, `"auto"` never tries MLX.
+- Needs SQLite >= 3.43 in Python's `sqlite3`.
 
 ## Obsidian plugin (Mac and phone)
 

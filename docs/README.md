@@ -14,6 +14,7 @@ your own computer.
 | [Updating](guide/updating.md) | updating each install (Homebrew, desktop app, plugins, source) and cutting a release |
 | [Privacy](guide/privacy.md) | what stays on your computer and what goes out |
 | [Architecture](guide/architecture.md) | the parts of the repository and how they fit |
+| [Globus and ALCF](guide/globus-alcf.md) | independent identity, ALCF credentials, callbacks, token boundaries and opt-in Zotero WebDAV attachment storage |
 
 Also in this folder: the [OSI Hackathon 2026 slides](slides/) (`veritas-osi-slides.pdf`, a single-file
 `veritas-osi-slides.html`, and the Quarto source `veritas-osi-slides.qmd`), the

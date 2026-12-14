@@ -90,7 +90,7 @@ def model_dir(tmp_path, monkeypatch):
 
 def test_the_fused_model_is_made_once_when_its_vectors_match(model_dir, monkeypatch):
     folder, saved = model_dir
-    monkeypatch.setattr(kb, "_fused_cosine", lambda a, b, o: 0.99999)
+    monkeypatch.setattr(kb, "_fused_cosine", lambda a, b, o, d=None: 0.99999)
     assert kb.onnx_model() == folder / "onnx" / "model-fused.onnx"
     assert (folder / "onnx" / "model-fused.onnx").read_bytes() == b"fused"
     assert kb.onnx_model() == folder / "onnx" / "model-fused.onnx" and len(saved) == 1
@@ -99,7 +99,7 @@ def test_the_fused_model_is_made_once_when_its_vectors_match(model_dir, monkeypa
 
 def test_a_fused_model_that_differs_is_not_used_and_not_tried_again_until_the_code_changes(model_dir, monkeypatch):
     folder, saved = model_dir
-    monkeypatch.setattr(kb, "_fused_cosine", lambda a, b, o: 0.98)
+    monkeypatch.setattr(kb, "_fused_cosine", lambda a, b, o, d=None: 0.98)
     assert kb.onnx_model() == folder / "onnx" / "model.onnx"
     assert not (folder / "onnx" / "model-fused.onnx").exists() and (folder / "onnx" / "model-fused.failed").exists()
     assert kb.onnx_model() == folder / "onnx" / "model.onnx" and len(saved) == 1
