@@ -104,7 +104,7 @@ export async function runPapersChatChecks(browser, port, outDir) {
   check('the answer shows in the tab and, at the same time, in the main thread', tabAnswer?.includes('Voles leave a patch') && threadAnswers.some((t) => t.includes('Voles leave a patch')), { tabAnswer, threadAnswers });
   check('both places show what the question was about ("8 of 40 papers")', (await texts(page, '.sb-pc .sb-ai-user-on')).join() === '8 of 40 papers' && (await texts(page, '.sb-ai-thread .sb-ai-user-on')).includes('8 of 40 papers'), await texts(page, '.sb-ai-user-on'));
   check('a citation to a paper inside the set is a chip; one outside it is marked red (unresolved)',
-    (await page.locator('.sb-pc .cite:not(.missing)').count()) === 1 && (await page.locator('.sb-pc .cite.missing').count()) === 1 && (await page.locator('.sb-pc .cite.missing').textContent()) === '@stranger2020', await texts(page, '.sb-pc .cite'));
+    (await page.locator('.sb-pc .cite:not(.missing)').count()) === 1 && (await page.locator('.sb-pc .cite.missing').count()) === 1 && (await page.locator('.sb-pc .cite.missing').textContent()) === '[2]' && (await page.locator('.sb-pc .sb-cited').last().textContent())?.includes('@stranger2020'), await texts(page, '.sb-pc .cite'));
   check('a quiet "Make a table from this" follows the answer', (await page.locator('.sb-pc-make').count()) === 1 && (await page.locator('.sb-pc-make').textContent()) === 'Make a table from this', await texts(page, '.sb-pc-actions'));
   await page.screenshot({ path: join(outDir, 'papers-chat-answer.png') });
 

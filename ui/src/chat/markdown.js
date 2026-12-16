@@ -9,7 +9,7 @@
 import { el } from './dom-helpers.js';
 import { outsideButton, wireLink } from '../links.js';
 import katex from 'katex';
-import { citationKey } from '../../../agent/src/citations.js';
+import { citationKey, linkKey } from '../../../agent/src/citations.js';
 
 /** @typedef {import("../../../agent/src/domain").Citation} Citation */
 /** @typedef {import("../host").UiHost} UiHost */
@@ -58,15 +58,50 @@ const TABLE_ROW = /^\s*\|.*\|\s*$/;
 const TABLE_RULE = /^\s*\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)*\|?\s*$/;
 
 /**
+ * The numbers an answer's citations are drawn with: one per source, in the order the text first cites it. Papers,
+ * notes and web links share the count, and spellings of one DOI or arXiv link are one source. Display only: the
+ * stored answer keeps its [@citekey], [[Note]] and links, which checking, Copy and the exports read.
+ */
+export class CiteNumbers {
+  /** @param {import("../../../agent/src/domain").CitationRef[]} [seed] sources numbered before any text is drawn */
+  constructor(seed = []) {
+    /** @type {Map<string, { n: number, ref: any, title: string, missing: boolean }>} */
+    this.byKey = new Map();
+    for (const ref of seed) this.of(ref);
+  }
+
+  /** The source's entry, numbered on first sight. @param {any} ref @param {{ title?: string, missing?: boolean }} [about] */
+  of(ref, { title = '', missing = false } = {}) {
+    const key = ref.kind === 'web' ? `web:${linkKey(ref.url)}` : citationKey(ref);
+    let entry = this.byKey.get(key);
+    if (!entry) { entry = { n: this.byKey.size + 1, ref, title: '', missing: false }; this.byKey.set(key, entry); }
+    if (title && !entry.title) entry.title = title;
+    if (missing) entry.missing = true;
+    return entry;
+  }
+
+  list() { return [...this.byKey.values()]; }
+}
+
+// A link text that only says "here is the source": the number replaces it. Any other text is part of the sentence and stays.
+const SOURCE_WORD = /^(?:\[?\d+\]?|doi|paper|article|preprint|abstract|full[ -]?text|pdf|html|link|source|here|arxiv|chemrxiv|biorxiv|pmc|pubmed|https?:\/\/\S+|(?:doi:\s*)?10\.\d{4,9}\/\S+)$/i;
+
+const CITE = String.raw`\[\[[^\]]+\]\]|\[@[^\]]+\]|\[[^\]]+\]\(https?:\/\/[^)\s]+\)`;
+// "([ACS](url), [ETH](url))": a parenthesis holding nothing but citations
+const CITE_GROUP = String.raw`\(((?:${CITE})(?:[\s,;·]*(?:${CITE}))*)\)`;
+const INLINE = new RegExp(String.raw`\*\*((?:[^*]|\*(?!\*))+?\*?)\*\*(?!\*)|\*([^*\s][^*]*)\*|` + '`([^`]+)`' + String.raw`|\[\[(.+?)\]\](?!\])|\[(@[^\]]+)\]|\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)|(https?:\/\/[^\s)\]"'<>]+)|${CITE_GROUP}`, 'g');
+
+/**
  * @param {UiHost} host
  * @param {Document} doc
  * @param {string} markdown
  * @param {Citation[]} citationList
- * @param {{ pending?: boolean }} [opts] `pending`: the answer is still streaming (spec 008 S2), so citations
- *   aren't checked yet; they show as plain labels, never marked missing, never clickable, and never trigger a
+ * @param {{ pending?: boolean, numbers?: CiteNumbers }} [opts] `numbers`: the numbering to continue (a report draws
+ *   several texts under one); a new one otherwise. `pending`: the answer is still streaming (spec 008 S2), so citations
+ *   aren't checked yet; they show as plain numbers, never marked missing, never clickable, and never trigger a
  *   label lookup (this runs once per animation frame).
  */
-export function renderMarkdown(host, doc, markdown, citationList, { pending = false } = {}) {
+export function renderMarkdown(host, doc, markdown, citationList, { pending = false, numbers = new CiteNumbers() } = {}) {
   const status = new Map(citationList.map((c) => [citationKey(c.ref), c]));
   const root = el(doc, 'div', 'sb-md sb-ai-md');
   const lines = markdown.replace(/\r\n/g, '\n').split('\n');
@@ -161,9 +196,8 @@ export function renderMarkdown(host, doc, markdown, citationList, { pending = fa
 
   function plain(parent, text) {
     // bold may hold single-star italics (models write **Author (2024), *Title*.**), so its body allows a lone `*` and a closing `***` (italic and bold ending together)
-    const pattern = /\*\*((?:[^*]|\*(?!\*))+?\*?)\*\*(?!\*)|\*([^*\s][^*]*)\*|`([^`]+)`|\[\[(.+?)\]\](?!\])|\[(@[^\]]+)\]|\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)|(https?:\/\/[^\s)\]"'<>]+)/g;
     let last = 0;
-    for (const m of text.matchAll(pattern)) {
+    for (const m of text.matchAll(INLINE)) {
       if (m.index > last) parent.append(text.slice(last, m.index));
       last = m.index + m[0].length;
       if (m[1]) { const b = el(doc, 'strong'); inline(b, m[1]); parent.append(b); }
@@ -172,65 +206,120 @@ export function renderMarkdown(host, doc, markdown, citationList, { pending = fa
       else if (m[4]) parent.append(note(m[4]));
       else if (m[5]) {
         const keys = m[5].split(/[;,]\s*/).map((k) => k.trim().replace(/^@/, '')).filter(Boolean);
-        parent.append('(');
-        keys.forEach((key, n) => { if (n) parent.append('; '); parent.append(paper(key)); });
-        parent.append(')');
+        for (const key of keys) parent.append(paper(key));
       } else if (m[6]) parent.append(link(m[6], m[7]));
       else if (m[8]) {
         const url = m[8].replace(/[.,;:]+$/, '');
         parent.append(link(url, url));
         last -= m[8].length - url.length;
+      } else if (m[9]) {
+        for (const one of m[9].matchAll(new RegExp(CITE, 'g'))) {
+          const web = /^\[([^\]]+)\]\((https?:.+)\)$/.exec(one[0]);
+          if (web) parent.append(link(web[1], web[2], true)); else plain(parent, one[0]);
+        }
       }
     }
     if (last < text.length) parent.append(text.slice(last));
   }
 
   function paper(key) {
-    if (pending) return el(doc, 'span', 'cite is-pending', host.citeLabel(key)?.label ?? `@${key}`);
+    const ref = { kind: 'paper', citekey: key };
     const known = status.get(`paper:${key}`);
-    const span = el(doc, 'span', 'cite');
-    if (known?.status !== 'resolved') {
+    const missing = !pending && known?.status !== 'resolved';
+    const entry = numbers.of(ref, { title: known?.title, missing });
+    const span = el(doc, 'span', 'cite', `[${entry.n}]`);
+    if (pending) { span.classList.add('is-pending'); return span; }
+    if (missing) {
       span.classList.add('missing');
-      span.textContent = `@${key}`;
-      span.title = "Couldn't find this in your library";
+      span.title = `@${key}\nCouldn't find this in your library`;
       return span;
     }
-    paperLabel(span, key);
     span.title = `${known.title}\nClick to show it in your library, ⌘-click to open its note`;
-    span.addEventListener('click', (event) => host.openRef({ kind: 'paper', citekey: key }, { newTab: event.metaKey || event.ctrlKey }));
+    span.addEventListener('click', (event) => host.openRef(ref, { newTab: event.metaKey || event.ctrlKey }));
     return span;
-  }
-
-  function paperLabel(node, citekey) {
-    const cached = host.citeLabel(citekey);
-    node.textContent = cached?.label ?? citekey;
-    if (!cached) host.resolveLabel(citekey).then((label) => { node.textContent = label; });
   }
 
   function note(path) {
+    const ref = { kind: 'note', path: /** @type {any} */ (path) };
     const known = status.get(`note:${path}`);
-    const name = path.replace(/\.md$/, '').split('/').pop();
-    if (pending) return el(doc, 'span', 'cite wikilink is-pending', name);
-    const span = el(doc, 'span', 'cite wikilink', name);
-    if (known?.status !== 'resolved') {
+    const missing = !pending && known?.status !== 'resolved';
+    const entry = numbers.of(ref, { title: noteName(path), missing });
+    const span = el(doc, 'span', 'cite wikilink', `[${entry.n}]`);
+    if (pending) { span.classList.add('is-pending'); return span; }
+    if (missing) {
       span.classList.add('missing');
-      span.title = "Couldn't find this note";
+      span.title = `${noteName(path)}\nCouldn't find this note`;
       return span;
     }
-    span.title = `Open in Obsidian: ${path}`;
-    span.addEventListener('click', () => host.openRef({ kind: 'note', path: /** @type {any} */ (path) }, { newTab: false }));
+    span.title = `${noteName(path)}\nOpen in Obsidian: ${path}`;
+    span.addEventListener('click', () => host.openRef(ref, { newTab: false }));
     return span;
   }
 
-  function link(label, href) {
-    const a = wireLink(el(doc, 'a', '', label), host, href);
-    a.title = href;
+  /** @param {boolean} [bare] the link stands in a citation parenthesis: its text is a source name, never prose */
+  function link(label, href, bare = false) {
+    const known = status.get(`web:${href}`);
     // A DOI/web citation the engine could not place (outside the set it was allowed to read) is marked like a missing paper.
-    if (!pending && status.get(`web:${href}`)?.status === 'unknown') { a.classList.add('is-missing'); a.title = `${href}\nNot among the papers this answer was allowed to use`; }
-    const out = outsideButton(doc, host, href);
-    if (!out) return a;
-    const both = doc.createDocumentFragment();
-    both.append(a, out);
+    const missing = !pending && known?.status === 'unknown';
+    const prose = !SOURCE_WORD.test(label.trim());
+    const title = known?.title && known.title !== href ? known.title : prose ? label : '';
+    const entry = numbers.of({ kind: 'web', url: href }, { title, missing });
+    const a = wireLink(el(doc, 'a', 'sb-cite-link', `[${entry.n}]`), host, href);
+    a.title = [title, href, missing ? 'Not among the papers this answer was allowed to use' : ''].filter(Boolean).join('\n');
+    if (missing) a.classList.add('is-missing');
+    if (bare || !prose) return a;
+    const both = el(doc, 'span');
+    inline(both, label);
+    both.append(' ', a);
     return both;
   }
+}
+
+/** @param {string} url */
+function siteOf(url) {
+  try { return new URL(url).hostname.replace(/^www\./, ''); } catch { return url; }
+}
+
+/** @param {string} path */
+function noteName(path) { return path.replace(/\.md$/, '').split('/').pop() ?? path; }
+
+/**
+ * What the numbers stand for, under the answer: "[1] Wang 2024 · title". Null when the answer cites nothing.
+ * @param {UiHost} host @param {Document} doc @param {CiteNumbers} numbers @returns {HTMLElement | null}
+ */
+export function renderSources(host, doc, numbers) {
+  const entries = numbers.list();
+  if (!entries.length) return null;
+  const box = el(doc, 'details', 'sb-cited-list');
+  box.open = true;
+  box.append(el(doc, 'summary', 'sb-cited-head', `Sources (${entries.length})`));
+  for (const { n, ref, title, missing } of entries) {
+    const row = el(doc, 'div', 'sb-cited');
+    const body = el(doc, 'span', 'sb-cited-text');
+    if (ref.kind === 'web') {
+      const a = wireLink(el(doc, 'a', missing ? 'is-missing' : ''), host, ref.url);
+      a.textContent = title || ref.url.replace(/^https?:\/\/(?:www\.)?/i, '');
+      a.title = ref.url;
+      body.append(a);
+      if (title) body.append(el(doc, 'span', 'sb-cited-who', ` · ${siteOf(ref.url)}`)); // "ACS" alone does not say where it goes
+    } else {
+      const name = ref.kind === 'paper' ? (missing ? `@${ref.citekey}` : title || ref.citekey) : noteName(ref.path);
+      const open = el(doc, 'span', missing ? 'sb-cited-open is-missing' : 'sb-cited-open', name);
+      if (!missing) open.addEventListener('click', (event) => host.openRef(ref, { newTab: ref.kind === 'paper' && Boolean(event.metaKey || event.ctrlKey) }));
+      if (ref.kind === 'paper' && !missing) {
+        const who = el(doc, 'span', 'sb-cited-who');
+        const cached = host.citeLabel(ref.citekey);
+        who.textContent = cached ? `${cached.label} · ` : '';
+        if (!cached) host.resolveLabel(ref.citekey).then((label) => { if (label && label !== ref.citekey) who.textContent = `${label} · `; }, () => {});
+        body.append(who);
+      }
+      body.append(open);
+    }
+    if (missing) body.append(el(doc, 'span', 'sb-cited-who', ref.kind === 'web' ? ' · link not confirmed by a search' : ' · not found in your library'));
+    const out = ref.kind === 'web' ? outsideButton(doc, host, ref.url) : null;
+    if (out) body.append(out);
+    row.append(el(doc, 'span', 'sb-cited-n', `[${n}]`), body);
+    box.append(row);
+  }
+  return box;
 }

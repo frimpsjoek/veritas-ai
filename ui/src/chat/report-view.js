@@ -5,7 +5,7 @@
 // progress line, the plan as a plain numbered list with editable question and strategy text, × and field
 // outlines on hover/focus only. This is the reference the older panels (stage 2) get redrawn to.
 import { el, button, installStyle } from './dom-helpers.js';
-import { renderMarkdown } from './markdown.js';
+import { CiteNumbers, renderMarkdown } from './markdown.js';
 import { clarifyCard, foldedAnswers } from './clarify-card.js';
 import { usedLine } from './skills-data.js';
 import { getPapers } from '../get-paper.js';
@@ -471,7 +471,10 @@ export class ReportView {
     }
     const citations = report.references.filter((s) => s.citekey)
       .map((s) => ({ ref: { kind: 'paper', citekey: s.citekey }, status: 'resolved', title: s.title }));
-    const md = (text) => renderMarkdown(this.host, this.chat.doc, text || '', citations);
+    // Numbered as the References list below is, so [3] in the text is the third reference.
+    const numbers = new CiteNumbers(report.references.map((s) => (s.citekey ? { kind: 'paper', citekey: s.citekey }
+      : { kind: 'web', url: s.url || (s.doi ? `https://doi.org/${s.doi}` : s.title) })));
+    const md = (text) => renderMarkdown(this.host, this.chat.doc, text || '', citations, { numbers });
 
     box.append(this.el('h2', 'sb-rp-title', report.title));
     const papers = (n) => `${n} ${n === 1 ? 'paper' : 'papers'}`;

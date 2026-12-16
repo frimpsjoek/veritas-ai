@@ -5,7 +5,7 @@
 // ChatSidebar (content/chat.js, content/chat-sidebar.js) shrink to shells that build a host and this view.
 import { el, button, installStyle } from './dom-helpers.js';
 import { icon, ICONS, SVG_NS } from '../icons.js';
-import { renderMarkdown } from './markdown.js';
+import { CiteNumbers, renderMarkdown, renderSources } from './markdown.js';
 import { FindView, setDefaultHost } from './find-view.js';
 import { ReportView } from './report-view.js';
 import { CollectionTree } from './collection-tree.js';
@@ -2280,7 +2280,10 @@ export class ChatView {
 
   finish(turn, markdown, citations = []) {
     this.endLive(turn, 'done');
-    const rendered = renderMarkdown(this.host, this.doc, visibleText(markdown || ''), citations);
+    const numbers = new CiteNumbers();
+    const rendered = renderMarkdown(this.host, this.doc, visibleText(markdown || ''), citations, { numbers });
+    const sources = renderSources(this.host, this.doc, numbers);
+    if (sources) rendered.append(sources);
     turn.text.replaceWith(rendered);
     turn.text = rendered;
     if (turn.root.classList.contains('is-not-found')) turn.root.prepend(this.el('div', 'sb-ai-badge', 'Not in your library'));
@@ -3149,6 +3152,18 @@ tab-content:has(> .sb-ai) { display: flex; }
 .sb-ai-md .cite { white-space: nowrap; }
 .sb-ai-md .cite.is-pending { color: var(--sb-ui-muted); }
 .sb-ai-md .cite.missing, .sb-ai-md a.is-missing { color: var(--sb-ui-danger); }
+.sb-ai-md a.sb-cite-link { white-space: nowrap; text-decoration: none; }
+.sb-ai-md a.sb-cite-link:hover { text-decoration: underline; }
+.sb-cited-list { margin-top: 10px; padding-top: 6px; border-top: 1px solid var(--sb-ui-line); font-size: 11.5px; }
+.sb-cited-head { cursor: pointer; color: var(--sb-ui-muted); margin-bottom: 4px; }
+.sb-cited { display: flex; gap: 6px; line-height: 1.5; }
+.sb-cited .sb-link-out { height: 14px; vertical-align: -2px; }
+.sb-cited-n { flex: none; min-width: 2.2em; text-align: end; color: var(--sb-ui-muted); font-variant-numeric: tabular-nums; }
+.sb-cited-text { min-width: 0; overflow-wrap: anywhere; }
+.sb-cited-open { color: var(--sb-ui-accent); cursor: pointer; }
+.sb-cited-open:hover { text-decoration: underline; text-underline-offset: 2px; }
+.sb-cited-open.is-missing { color: var(--sb-ui-danger); cursor: default; text-decoration: none; }
+.sb-cited-who { color: var(--sb-ui-muted); }
 /* spec 008 A2/A3: "Worked for Ns" with the dot chase while the turn runs; frozen, without the dots, after */
 .sb-ai-worked { display: flex; align-items: center; gap: 6px; font-size: 11.5px; color: var(--sb-ui-muted); }
 .sb-ai-worked-time { font-variant-numeric: tabular-nums; margin-inline-start: -2px; }
