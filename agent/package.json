@@ -1,6 +1,6 @@
 {
   "name": "second-brain-agent-core",
-  "version": "0.54.15",
+  "version": "0.54.16",
   "private": true,
   "type": "module",
   "scripts": {

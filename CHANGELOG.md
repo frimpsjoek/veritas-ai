@@ -3,6 +3,10 @@
 Each release of Veritas AI. `node tools/release.mjs <version>` adds the next section (the commit subjects since the
 last tag, to edit before pushing); the GitHub Release shows that section as its notes.
 
+## 0.54.16 (2026-12-16)
+
+- Answers cite by number, with a Sources list under the text
+
 ## 0.54.15 (2026-12-16)
 
 - Browse: Reader opens the paper's abstract page, from the DOI on the tab's page
