@@ -245,15 +245,42 @@ pub fn browse_show<R: Runtime>(app: AppHandle<R>, tabs: State<'_, Tabs>, tab: St
 }
 
 /// How far below the window's top the web app starts, in logical pixels. On macOS a child webview is placed from
-/// the top of the window frame, title bar included (seen in the installed app: pages drawn one title bar too high),
-/// while the web app measures from under it.
+/// the top of the window frame, title bar included, while the web app measures from under it. The window's outer
+/// and inner sizes are the same there (both the frame: logged 2026-12-02, 1898 and 1898 px, the page drawn over
+/// Browse's bar), so the title bar comes from AppKit: the frame's height less `contentLayoutRect`'s.
 fn title_bar<R: Runtime>(app: &AppHandle<R>) -> f64 {
     if !cfg!(target_os = "macos") {
         return 0.0;
     }
     let Some(window) = app.get_window(MAIN) else { return 0.0 };
+    #[cfg(target_os = "macos")]
+    if let Some(bar) = appkit_title_bar(&window) {
+        return bar;
+    }
     let (Ok(outer), Ok(inner), Ok(scale)) = (window.outer_size(), window.inner_size(), window.scale_factor()) else { return 0.0 };
     frame_offset(outer.height, inner.height, scale)
+}
+
+/// The title bar's height in points from the NSWindow: its frame less the part content may use. Runs on the main
+/// thread (browse_show is a synchronous command).
+#[cfg(target_os = "macos")]
+fn appkit_title_bar<R: Runtime>(window: &tauri::Window<R>) -> Option<f64> {
+    use objc2::msg_send;
+    use objc2::runtime::AnyObject;
+    use objc2_foundation::NSRect;
+    let ptr = window.ns_window().ok()? as *mut AnyObject;
+    if ptr.is_null() {
+        return None;
+    }
+    // SAFETY: ns_window is the live NSWindow of the main window; frame and contentLayoutRect take no arguments
+    // and return an NSRect.
+    let (frame, layout): (NSRect, NSRect) = unsafe { (msg_send![&*ptr, frame], msg_send![&*ptr, contentLayoutRect]) };
+    Some(bar_height(frame.size.height, layout.size.height))
+}
+
+/// Frame height less content-layout height, never negative (full screen has no title bar).
+fn bar_height(frame: f64, layout: f64) -> f64 {
+    (frame - layout).max(0.0)
 }
 
 /// The title bar's height from the window's outer and inner heights (physical pixels).
@@ -405,6 +432,34 @@ fn save_script(token: &str) -> String {
     )
 }
 
+/// Reads the paper's DOI from the page in the tab and answers the address the reader should open
+/// (rules::reader_address). Called by the web app's Reader button; the page itself is asked nothing else.
+#[tauri::command]
+pub async fn browse_reader<R: Runtime>(app: AppHandle<R>, tab: String) -> Result<String, String> {
+    let webview = tab_webview(&app, &tab)?;
+    let page = webview.url().map_err(|e| e.to_string())?;
+    let (send, answer) = tokio::sync::oneshot::channel::<String>();
+    let send = std::sync::Mutex::new(Some(send));
+    let asked = webview.eval_with_callback(READER_SCRIPT, move |json| {
+        if let Some(send) = send.lock().ok().and_then(|mut s| s.take()) {
+            let _ = send.send(serde_json::from_str::<String>(&json).unwrap_or_default());
+        }
+    });
+    let found = if asked.is_ok() {
+        tokio::time::timeout(Duration::from_secs(3), answer).await.ok().and_then(Result::ok).unwrap_or_default()
+    } else {
+        String::new()
+    };
+    Ok(rules::reader_address(&page, &found))
+}
+
+/// The page's DOI as its meta tags give it, else its first doi.org link; "" when it has none.
+const READER_SCRIPT: &str = r#"(() => {
+  const meta = (name) => (document.querySelector(`meta[name="${name}" i]`) || {}).content || "";
+  const link = document.querySelector('a[href*="doi.org/10."]');
+  return String(meta("citation_doi") || meta("dc.identifier") || meta("prism.doi") || (link && link.href) || "");
+})()"#;
+
 /// The page's first call in a Save: what it says about itself. Answers the PDF address to fetch.
 #[tauri::command]
 pub fn browse_pdf_info<R: Runtime>(
@@ -528,6 +583,24 @@ mod tests {
     use super::*;
     use std::time::Duration;
 
+    /// Tauri 2.12 checks a remote page's command against the request's Origin header (webview/mod.rs on_message,
+    /// `request.url`), and an Origin has no path: `http://127.0.0.1:27182`. A pattern with `/app/*` never matched, so
+    /// the web app got "Command browse_available not allowed by ACL" and never offered Browse (seen 2026-12-02).
+    #[test]
+    fn the_web_apps_origin_may_call_the_browse_commands() {
+        use std::str::FromStr;
+        use tauri::utils::acl::RemoteUrlPattern;
+        let cap: serde_json::Value = serde_json::from_str(include_str!("../../capabilities/browse.json")).unwrap();
+        let urls: Vec<String> = cap["remote"]["urls"].as_array().unwrap().iter().map(|u| u.as_str().unwrap().to_string()).collect();
+        let origin = Url::parse("http://127.0.0.1:27182").unwrap();
+        assert!(urls.iter().any(|u| RemoteUrlPattern::from_str(u).unwrap().test(&origin)), "{urls:?} must match the Origin {origin}");
+        // still only this computer's server, never another site or the network
+        for other in ["https://pubs.acs.org", "http://192.168.1.5:27182", "http://127.0.0.1.evil.com:27182"] {
+            let other = Url::parse(other).unwrap();
+            assert!(!urls.iter().any(|u| RemoteUrlPattern::from_str(u).unwrap().test(&other)), "{other} must not match");
+        }
+    }
+
     #[test]
     fn a_ninth_tab_closes_the_oldest_not_shown() {
         let t0 = Instant::now();
@@ -569,6 +642,9 @@ mod tests {
 
     #[test]
     fn the_title_bar_is_the_frame_minus_the_content() {
+        assert_eq!(bar_height(949.0, 921.0), 28.0, "a titled window");
+        assert_eq!(bar_height(949.0, 949.0), 0.0, "full screen");
+        assert_eq!(bar_height(900.0, 920.0), 0.0);
         assert_eq!(frame_offset(1776, 1720, 2.0), 28.0);
         assert_eq!(frame_offset(860, 860, 1.0), 0.0);
         assert_eq!(frame_offset(800, 900, 2.0), 0.0);
@@ -582,6 +658,17 @@ mod tests {
         assert_eq!(major("13"), Some(13));
         assert_eq!(major(""), None);
         assert_eq!(major("x.1"), None);
+    }
+
+    /// Many DOIs still resolve through a plain http:// address (measured 2026-12-02: Springer, IEEE, bioRxiv, part of
+    /// Taylor & Francis). macOS refuses those in an app's web views (App Transport Security) unless the app's
+    /// Info.plist allows them for web content; the tab then stays blank with no message.
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn a_tab_may_load_plain_http_pages() {
+        let plist: String = include_str!("../../Info.plist").split_whitespace().collect();
+        assert!(plist.contains("<key>NSAppTransportSecurity</key><dict><key>NSAllowsArbitraryLoadsInWebContent</key><true/></dict>"));
+        assert!(rules::public_web(&Url::parse("http://link.springer.com/10.1007/s11263-015-0816-y").unwrap()));
     }
 
     #[test]

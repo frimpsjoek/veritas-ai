@@ -30,7 +30,8 @@ export function isPdfUrl(url) {
 }
 
 /** A link to a paper (spec 027 G2): a DOI (doi.org or a publisher path with one), an arXiv paper, a ChemRxiv paper,
- *  or a publisher's article page without a DOI in it (ACS's newer pages, Nature). @param {string} url */
+ *  or a publisher's article page without a DOI in it (ACS's newer pages, Nature, Elsevier's ScienceDirect and the
+ *  linkinghub address its doi.org links pass through). @param {string} url */
 export function isPaperUrl(url) {
   /** @type {URL} */ let u;
   try { u = new URL(url); } catch { return false; }
@@ -42,19 +43,22 @@ export function isPaperUrl(url) {
   if (host === 'chemrxiv.org') return /^\/engage\/chemrxiv\/article-details\/[0-9a-f]{24}/.test(path);
   if (host === 'pubs.acs.org') return /^\/[a-z0-9]+\/article(-abstract)?\//.test(path);
   if (host === 'nature.com') return /^\/articles\/\S+/.test(path);
+  if (host === 'sciencedirect.com') return /^\/science\/article\/\S+/.test(path);
+  if (host === 'linkinghub.elsevier.com') return /^\/retrieve\/pii\/\S+/.test(path);
   return false;
 }
 
 /** Where a link goes: 'inside' (the app's own browser), 'outside' (the system browser), 'browse' (a Browse tab in the
  *  desktop app, for papers) or 'scheme' (zotero:, obsidian: and other non-web links, handed to the system). A link
  *  marked outside always goes outside; so does every link when the setting says so or the host has no browser to
- *  show. A paper goes to Browse when there is one, unless the reader is asked for.
- *  @param {string} url @param {{ outside?: boolean, reader?: boolean } | undefined} opts
+ *  show. A paper opens on its abstract page in the reader (2026-12-02); Browse is for a link marked `browse` (the
+ *  abstract page's publisher button) when the desktop app has it.
+ *  @param {string} url @param {{ outside?: boolean, reader?: boolean, browse?: boolean } | undefined} opts
  *  @param {{ mode: 'inside' | 'outside', hasBrowser: boolean, hasBrowse?: boolean }} where @returns {'inside' | 'outside' | 'scheme' | 'browse'} */
 export function planOpen(url, opts, where) {
   if (!isWebUrl(url)) return 'scheme';
   if (opts?.outside || where.mode === 'outside') return 'outside';
-  if (where.hasBrowse && !opts?.reader && isPaperUrl(url)) return 'browse';
+  if (where.hasBrowse && opts?.browse && !opts?.reader) return 'browse';
   return where.hasBrowser ? 'inside' : 'outside';
 }
 

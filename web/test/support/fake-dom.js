@@ -40,12 +40,17 @@ export function fakeDoc() {
       get textContent() { return el._text + el.kids.map((/** @type {any} */ k) => (typeof k === 'string' ? k : k.textContent ?? '')).join(''); },
       /** every element below, depth first */
       all() { return el.kids.flatMap((/** @type {any} */ k) => (typeof k === 'object' && k.all ? [k, ...k.all()] : [])); },
+      /** a bare tag name only ('button'); any other selector finds nothing */
+      querySelectorAll: (/** @type {string} */ sel) => (/^[a-z]+$/.test(sel) ? el.all().filter((/** @type {any} */ k) => k.tag === sel) : []),
+      /** a template's content holds its innerHTML as plain text (enough for views that render server html) */
+      set innerHTML(/** @type {string} */ v) { if (el.content) el.content._text = String(v).replace(/<[^>]*>/g, ''); else el._text = String(v); },
     };
     return el;
   };
   /** @type {Record<string, ((event?: any) => any)[]>} */ const on = {};
   return doc = {
-    defaultView: win, createElementNS: element, createDocumentFragment: () => element('', '#fragment'), createTextNode: (/** @type {string} */ t) => ({ textContent: t }), activeElement: null,
+    defaultView: win, createElementNS: element,
+    createElement: (/** @type {string} */ tag) => { const el = element('', tag); if (tag === 'template') /** @type {any} */ (el).content = element('', '#fragment'); return el; }, createDocumentFragment: () => element('', '#fragment'), createTextNode: (/** @type {string} */ t) => ({ textContent: t }), activeElement: null,
     addEventListener(/** @type {string} */ type, /** @type {(event?: any) => any} */ fn) { (on[type] ??= []).push(fn); },
   };
 }

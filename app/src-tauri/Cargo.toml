@@ -21,7 +21,7 @@ reqwest = { version = "0.12", default-features = false, features = ["rustls-tls"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 # spec 033 R3: the updater waits between checks (Tauri already runs on tokio)
-tokio = { version = "1", features = ["time"] }
+tokio = { version = "1", features = ["time", "sync"] }
 getrandom = "0.3"
 base64 = "0.22"
 url = "2"
@@ -33,7 +33,7 @@ libc = "0.2"
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2 = "0.6"
 block2 = "0.6"
-objc2-foundation = { version = "0.3", features = ["NSString", "NSError", "NSURL"] }
+objc2-foundation = { version = "0.3", features = ["NSString", "NSError", "NSURL", "NSGeometry"] }
 objc2-web-kit = { version = "0.3", features = ["WKContentRuleList", "WKContentRuleListStore", "WKUserContentController", "WKWebViewConfiguration", "WKWebView", "block2"] }
 
 [profile.release]

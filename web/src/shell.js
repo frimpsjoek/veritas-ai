@@ -130,7 +130,7 @@ export function createShell({ host, doc = document, win = /** @type {Window} */ 
   root.append(rail, main, light.root);
   // Spec 015: web links open in a panel over the content area (the host decides inside or outside).
   const browser = createBrowserPanel({ host, doc, win, into: main });
-  host.setBrowser((url, radar) => browser.open(url, radar));
+  host.setBrowser((url, radar, opts) => browser.open(url, radar, opts));
   // Spec 028 R7: the Home badge reads again on every view, on focus and after a paper stopped being news anywhere.
   const news = followNews(win, host, newsBadge(doc, host));
 

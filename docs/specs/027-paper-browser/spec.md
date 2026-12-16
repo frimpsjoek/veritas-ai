@@ -179,3 +179,35 @@ Also check 5: the store kept per Browse (`data_store_identifier`, macOS 14+) per
 The exact tab and bar look within the existing `views.css` style; where Browse sits in the rail; restoring tabs after
 a restart; the line between paper and non-paper links (G2); the D3 channel; whether `browse://state` is per event or
 polled; Windows and Linux behaviour beyond "the same commands work" (macOS is the platform checked by hand).
+
+## Amendment 2026-12-02: publishers that did not open (not yet checked in the installed app)
+
+From the user's report "the app still can't open many publishers' pages at all". Evidence:
+`evidence/2026-12-02-publishers.md`. Two changes, both waiting for the user's check at the installed app:
+
+- G2: in the desktop app a page the reader cannot get from the server (`/web/page` answers `blocked`: bot protection,
+  a sign-in, no text) opens in Browse instead of ending at the card "This page can't open here". The card stays where
+  there is no Browse and when the reader was asked for with Browse's own Reader button. Elsevier's article addresses
+  (ScienceDirect, linkinghub) are paper links.
+- G1: a Browse tab may load plain `http://` pages (`NSAllowsArbitraryLoadsInWebContent` in the app's `Info.plist`).
+  DOIs of Springer, IEEE, bioRxiv and part of Taylor & Francis still resolve through an `http://` address, which macOS
+  otherwise refuses in an app's web views; the tab stayed blank. The rule on where a tab may go is unchanged
+  (`rules::public_web`).
+
+Found (same day): the installed app never offered Browse. Tauri 2.12 checks a remote page's commands against the
+request's Origin header, which has no path (`http://127.0.0.1:27182`), and `capabilities/browse.json` allowed only
+`http://127.0.0.1:*/app/*`; every Browse command was refused ("Command browse_available not allowed by ACL", read
+from the web app in the installed build). The capability now names the server's origin, `http://127.0.0.1:*`; the
+main webview only ever loads the local server. Test: `browse::tests::the_web_apps_origin_may_call_the_browse_commands`.
+
+## Amendment 2026-12-02 (b): a paper opens on its abstract page
+
+User's choice, once Browse worked: "1 that page will lead to the link". This replaces G2's "a paper link opens in
+Browse":
+
+- A paper link opens the reader panel on its abstract page (or full text, or PDF, as before), also in the desktop app.
+- The abstract page's publisher button, its "Read it on the publisher's page" line, its DOI link and the bar's
+  Original page open the publisher's page in Browse when the app has it (the panel closes), else the system browser.
+- A page the server cannot get (`blocked`) still goes to Browse in the desktop app (amendment above).
+- `planOpen` sends a link to Browse only when it is marked `browse`; tests in `ui/test/links.test.js` and
+  `web/test/browser-panel.test.js`.

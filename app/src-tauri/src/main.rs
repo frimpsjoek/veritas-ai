@@ -181,6 +181,7 @@ fn main() {
             browse::browse_close,
             browse::browse_sign_out,
             browse::browse_save_pdf,
+            browse::browse_reader,
             browse::browse_pdf_info,
             browse::browse_pdf_bytes,
             updates::app_auto_update,

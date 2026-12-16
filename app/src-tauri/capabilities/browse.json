@@ -1,9 +1,9 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "browse",
-  "description": "The web app from the local server (main webview only) drives Browse's tabs and hears their events (spec 027 G5).",
+  "description": "The web app from the local server (main webview only) drives Browse's tabs and hears their events (spec 027 G5). Tauri checks a remote page against its Origin, which has no path, so the pattern is the server's origin; the main webview only ever loads the local server.",
   "webviews": ["main"],
-  "remote": { "urls": ["http://127.0.0.1:*/app/*", "http://127.0.0.1:*/app"] },
+  "remote": { "urls": ["http://127.0.0.1:*"] },
   "permissions": [
     "core:event:allow-listen",
     "core:event:allow-unlisten",
@@ -16,7 +16,7 @@
     "allow-browse-reload",
     "allow-browse-close",
     "allow-browse-sign-out",
-    "allow-browse-save-pdf",
+    "allow-browse-save-pdf","allow-browse-reader",
     "allow-app-auto-update"
   ]
 }

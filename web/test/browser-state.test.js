@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { fileNameOf, addressOf, blockedReason, createHistory, firstPrefer, pageQuery, sourceOf } from '../src/browser-state.js';
+import { fileNameOf, addressOf, blockedPlan, blockedReason, createHistory, firstPrefer, pageQuery, sourceOf } from '../src/browser-state.js';
 import { isPdfUrl, isWebUrl, linkMode, planOpen } from '../../ui/src/links.js';
 
 test('back steps through the pages the panel showed, and stops at the first', () => {
@@ -237,4 +237,13 @@ test('an open-access copy\'s heading, byline and abstract get the same TeX pass 
   const plan = readerPlan(answer);
   assert.equal(plan.prose, true);
   assert.equal(barTitle(answer), 'Møller–Plesset H₂O dimers');
+});
+
+test('in the desktop app a page the server could not get opens in Browse, unless the reader was asked for', () => {
+  const blocked = { mode: 'blocked', url: 'https://pubs.rsc.org/sc/article/8/4/3192-3203/546452', reason: 'The publisher only answers web browsers (bot protection). Open it in your browser.' };
+  assert.equal(blockedPlan(blocked, { hasBrowse: true }), 'browse');
+  assert.equal(blockedPlan(blocked, { hasBrowse: true, reader: true }), 'card', "Browse's Reader button: the page is already in Browse");
+  assert.equal(blockedPlan(blocked, { hasBrowse: false }), 'card', 'a web browser or the phone has no Browse');
+  assert.equal(blockedPlan(null, { hasBrowse: true }), 'card', 'the Veritas server did not answer: Browse would not help');
+  assert.equal(blockedPlan({ mode: 'blocked', url: 'zotero://select/x', reason: 'x' }, { hasBrowse: true }), 'card');
 });

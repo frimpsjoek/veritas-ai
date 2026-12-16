@@ -5,8 +5,8 @@ import { ANY_MATH, displayTex, plainText } from '../../ui/src/paper-text.js';
 
 export { displayTex };
 
-/** @typedef {{ url: string, prefer?: 'reader', fell?: true, radar?: import('../../ui/src/host').RadarLink | null }} Entry `fell`: a PDF link that was not one, now asked for as a page (once);
- *  `radar`: the paper was opened from a radar issue */
+/** @typedef {{ url: string, prefer?: 'reader', fell?: true, radar?: import('../../ui/src/host').RadarLink | null, asked?: boolean }} Entry `fell`: a PDF link that was not one, now asked for as a page (once);
+ *  `radar`: the paper was opened from a radar issue; `asked`: the reader was asked for by name (Browse's Reader button) */
 
 /** The panel's own history. A framed page's history is the site's and cannot be reached from here, so "back" steps
  *  through the pages the panel was asked to show. */
@@ -59,6 +59,15 @@ export function blockedReason(answer, error) {
   if (status === 400) return String(/** @type {any} */ (error)?.message || 'This link does not open here.');
   if (status === 401 || status === 403) return 'Sign in to Veritas again to open links here.';
   return "Veritas couldn't reach the page.";
+}
+
+/** What happens to a page the server could not get (spec 027): in the desktop app it opens in Browse, where the
+ *  publisher meets a real browser and the user's own sign-in, since most publishers refuse the server (bot protection).
+ *  The card stays where there is no Browse, when the reader was asked for by name (Browse's Reader button: the page is
+ *  already in Browse) and when the Veritas server itself did not answer.
+ *  @param {any} answer @param {{ hasBrowse: boolean, reader?: boolean }} where @returns {'browse' | 'card'} */
+export function blockedPlan(answer, where) {
+  return where.hasBrowse && !where.reader && answer?.mode === 'blocked' && /^https?:\/\//i.test(String(answer.url ?? '')) ? 'browse' : 'card';
 }
 
 /** The file a link names, for the bar while a PDF opens. @param {string} url */

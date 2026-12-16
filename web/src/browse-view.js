@@ -155,7 +155,16 @@ export function createBrowseView(doc, bridge, host) {
     address.blur();
   });
   address.addEventListener('input', () => { problem.textContent = ''; });
-  reader.addEventListener('click', () => { const t = shownTab(state); if (t) host.openLink(t.url, { reader: true }); });
+  // the reader opens the paper's DOI page, read from the tab by the app: a publisher that refuses the server
+  // (ScienceDirect, Wiley) still names its DOI on the page; without one (or an older app) the page itself
+  reader.addEventListener('click', () => {
+    const t = shownTab(state);
+    if (!t) return;
+    return bridge.invoke('browse_reader', { tab: t.id }).then(
+      (url) => host.openLink(typeof url === 'string' && url ? url : t.url, { reader: true }),
+      () => host.openLink(t.url, { reader: true }),
+    );
+  });
   save.addEventListener('click', () => {
     const t = shownTab(state);
     if (!t) return;
