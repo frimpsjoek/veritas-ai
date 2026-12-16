@@ -1,6 +1,6 @@
 {
   "name": "second-brain-web",
-  "version": "0.54.14",
+  "version": "0.54.15",
   "private": true,
   "type": "module",
   "scripts": {

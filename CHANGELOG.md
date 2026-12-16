@@ -3,6 +3,14 @@
 Each release of Veritas AI. `node tools/release.mjs <version>` adds the next section (the commit subjects since the
 last tag, to edit before pushing); the GitHub Release shows that section as its notes.
 
+## 0.54.15 (2026-12-16)
+
+- Browse: Reader opens the paper's abstract page, from the DOI on the tab's page
+- Browse: the page sits under Browse's bar, not over it (macOS title bar from AppKit)
+- Spec 027: Browse works in the installed app; a paper opens on its abstract page
+- Desktop app: a page the publisher refuses to the reader opens in Browse
+- Browse: a tab may load plain http pages (Springer, IEEE, bioRxiv DOIs)
+
 ## 0.54.14 (2026-12-16)
 
 - Skip POSIX-only permission tests on Windows

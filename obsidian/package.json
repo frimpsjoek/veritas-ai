@@ -1,6 +1,6 @@
 {
   "name": "obsidian-plugin",
-  "version": "0.54.14",
+  "version": "0.54.15",
   "description": "",
   "main": "index.js",
   "scripts": {
